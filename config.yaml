@@ -1,0 +1,69 @@
+# config.yaml — central config for the entire pipeline
+# Edit paths and hyperparameters here, everything else reads from this file.
+
+# ── Paths ─────────────────────────────────────────────────────
+data:
+  raw_dir:       data/raw          # original ID card photos (any resolution)
+  labeled_dir:   data/labeled      # JSON annotation files (one per image)
+  augmented_dir: data/augmented    # auto-generated augmented crops
+  train_split:   0.80
+  val_split:     0.10
+  test_split:    0.10
+
+models:
+  base_model:    microsoft/trocr-base-printed   # downloads ~400MB, runs on CPU
+  output_dir:    models/khmer-id-ocr            # where fine-tuned weights are saved
+  checkpoint_dir: models/checkpoints
+
+# ── Training ──────────────────────────────────────────────────
+training:
+  epochs:           30          # more epochs = better accuracy on small datasets
+  batch_size:       4           # safe for 8GB RAM; lower to 2 if RAM is tight
+  learning_rate:    5.0e-5
+  warmup_steps:     100
+  weight_decay:     0.01
+  max_target_length: 128        # max chars per field
+  save_steps:       200
+  eval_steps:       200
+  logging_steps:    50
+  fp16:             false       # must be false for CPU training
+  dataloader_workers: 2
+
+# ── Image preprocessing ───────────────────────────────────────
+image:
+  min_width:    1200            # upscale smaller images to this
+  clahe_clip:   2.0
+  clahe_grid:   [8, 8]
+  bilateral_d:  9
+  bilateral_sc: 75
+  bilateral_ss: 75
+
+# ── Card field regions (as fraction of card width/height) ─────
+# Adjust these if your card layout differs slightly
+# Format: [x, y, width, height]  — all values 0.0 to 1.0
+regions:
+  nid:         [0.55, 0.00, 0.45, 0.12]   # top-right number
+  name_kh:     [0.28, 0.10, 0.72, 0.12]   # Khmer name
+  name_en:     [0.28, 0.20, 0.72, 0.10]   # Latin name
+  dob:         [0.28, 0.28, 0.45, 0.09]   # date of birth
+  gender:      [0.65, 0.28, 0.15, 0.09]   # ប្រុស/ស្រី
+  height:      [0.80, 0.28, 0.20, 0.09]   # height cm
+  pob:         [0.28, 0.37, 0.72, 0.14]   # place of birth
+  addr:        [0.28, 0.51, 0.72, 0.14]   # address
+  issue_date:  [0.28, 0.65, 0.35, 0.09]
+  exp_date:    [0.55, 0.65, 0.45, 0.09]
+  mark:        [0.28, 0.74, 0.72, 0.09]
+  mrz1:        [0.00, 0.80, 1.00, 0.07]   # MRZ lines — full width
+  mrz2:        [0.00, 0.87, 1.00, 0.07]
+  mrz3:        [0.00, 0.94, 1.00, 0.06]
+
+# ── Inference ─────────────────────────────────────────────────
+inference:
+  num_beams:        4           # beam search width (higher = more accurate, slower)
+  max_new_tokens:   128
+  confidence_threshold: 0.70   # below this → flag field for review
+
+# ── Server ────────────────────────────────────────────────────
+server:
+  host: 0.0.0.0
+  port: 8000
